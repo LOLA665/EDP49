@@ -1,0 +1,17 @@
+name: Create Powerful Codespace with 32 cores and 32GB RAM + 128GB storage
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create_codespace:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create Codespace
+        uses: peter-evans/create-codespace@v2
+        with:
+          repository: your-username/your-repo
+          ref: main
+          machine: standardLinuxLarge  # 782 cores, 64 GB RAM, 656 GB storage max
+          secrets: TAILSCALE_AUTHKEY
+          
