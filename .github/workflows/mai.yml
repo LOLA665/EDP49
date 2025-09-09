@@ -1,0 +1,43 @@
+name: Windows Server 2025 RDP with Tailscale VPN (32 cores, 32GB RAM)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup_rdp:
+    runs-on: windows-2025
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository (optional)
+        uses: actions/checkout@v3
+
+      - name: Connect to Tailscale using Auth Key
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Enable Remote Desktop and configure firewall
+        shell: powershell
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+          Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'
+
+      - name: Generate random password for user "runneradmin"
+        id: gen_pass
+        shell: powershell
+        run: |
+          $chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+          $pass = -join ((1..16) | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] })
+          net user runneradmin $pass /add
+          net localgroup "Remote Desktop Users" runneradmin /add
+          echo "::set-output name=password::$pass"
+
+      - name: Show connection details
+        shell: powershell
+        run: |
+          $ip = (Get-NetIPAddress | Where-Object { $_.AddressFamily -eq 'IPv4' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1).IPAddress
+          Write-Host "RDP IP: $ip"
+          Write-Host "Username: runneradmin"
+          Write-Host "Password: ${{ steps.gen_pass.outputs.password }}"
+          
